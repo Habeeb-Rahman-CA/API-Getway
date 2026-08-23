@@ -1,0 +1,110 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: api-gateway-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Service A - User Service Instances
+  service-a-1:
+    build:
+      context: .
+      dockerfile: Dockerfile.services
+    container_name: service-a-instance-1
+    environment:
+      - SERVICE_TYPE=A
+      - PORT=8081
+    ports:
+      - "8081:8081"
+
+  service-a-2:
+    build:
+      context: .
+      dockerfile: Dockerfile.services
+    container_name: service-a-instance-2
+    environment:
+      - SERVICE_TYPE=A
+      - PORT=8082
+    ports:
+      - "8082:8082"
+
+  # Service B - Order Service Instances
+  service-b-1:
+    build:
+      context: .
+      dockerfile: Dockerfile.services
+    container_name: service-b-instance-1
+    environment:
+      - SERVICE_TYPE=B
+      - PORT=8083
+    ports:
+      - "8083:8083"
+
+  service-b-2:
+    build:
+      context: .
+      dockerfile: Dockerfile.services
+    container_name: service-b-instance-2
+    environment:
+      - SERVICE_TYPE=B
+      - PORT=8084
+    ports:
+      - "8084:8084"
+
+  # Service C - Analytics Service Instances
+  service-c-1:
+    build:
+      context: .
+      dockerfile: Dockerfile.services
+    container_name: service-c-instance-1
+    environment:
+      - SERVICE_TYPE=C
+      - PORT=8085
+    ports:
+      - "8085:8085"
+
+  service-c-2:
+    build:
+      context: .
+      dockerfile: Dockerfile.services
+    container_name: service-c-instance-2
+    environment:
+      - SERVICE_TYPE=C
+      - PORT=8086
+    ports:
+      - "8086:8086"
+
+  # Go API Gateway
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.gateway
+    container_name: api-gateway-core
+    environment:
+      - REDIS_ADDR=redis:6379
+      - PORT=8080
+      - METRICS_PORT=8090
+    ports:
+      - "8080:8080"
+      - "8090:8090"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # Nginx Ingress Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: api-gateway-nginx
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8000:80"
+    depends_on:
+      - gateway

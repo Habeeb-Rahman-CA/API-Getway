@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OmniGateway - API Gateway Control Center</title>
+  
+  <!-- Modern Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Flaticon UIcons (ONLY ALLOWED ICON SYSTEM) -->
+  <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/2.1.0/uicons-regular-rounded/css/uicons-regular-rounded.css">
+  <link rel="stylesheet" href="https://cdn-uicons.flaticon.com/2.1.0/uicons-solid-rounded/css/uicons-solid-rounded.css">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="light-theme">
+  <div class="app-layout">
+    <!-- Header Navbar -->
+    <header class="navbar">
+      <div class="brand">
+        <div class="brand-icon">
+          <i class="fi fi-rr-network-cloud"></i>
+        </div>
+        <div class="brand-text">
+          <span class="title">OmniGateway</span>
+          <span class="subtitle">Distributed Go API Gateway</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="status-badge online" id="gateway-status">
+          <span class="pulse-dot"></span>
+          <i class="fi fi-rr-check-circle"></i>
+          <span>Gateway Active</span>
+        </div>
+        <div class="status-badge redis-connected">
+          <i class="fi fi-rr-database"></i>
+          <span>Redis Online</span>
+        </div>
+        <div class="status-badge port-badge">
+          <i class="fi fi-rr-router"></i>
+          <span>Port 8080</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="main-content">
+      <!-- 1. Stats Overview Cards -->
+      <section class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-title">Total Requests</span>
+            <i class="fi fi-rr-chart-histogram icon-primary"></i>
+          </div>
+          <div class="metric-value" id="val-total-reqs">0</div>
+          <div class="metric-subtext">Cumulative traffic handled</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-title">Current RPS</span>
+            <i class="fi fi-rr-bolt icon-warning"></i>
+          </div>
+          <div class="metric-value" id="val-rps">0.0</div>
+          <div class="metric-subtext">Requests per second (5s avg)</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-title">Avg Latency</span>
+            <i class="fi fi-rr-time-fast icon-info"></i>
+          </div>
+          <div class="metric-value" id="val-latency">0.0 ms</div>
+          <div class="metric-subtext">End-to-end processing time</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-title">Cache Hit Ratio</span>
+            <i class="fi fi-rr-database icon-success"></i>
+          </div>
+          <div class="metric-value" id="val-cache-ratio">0.0%</div>
+          <div class="metric-subtext"><span id="val-cache-hits">0</span> hits / <span id="val-cache-misses">0</span> misses</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-title">Rate Limited Drops</span>
+            <i class="fi fi-rr-shield-exclamation icon-danger"></i>
+          </div>
+          <div class="metric-value" id="val-ratelimit-drops">0</div>
+          <div class="metric-subtext">429 Too Many Requests</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-title">Upstream Pods</span>
+            <i class="fi fi-rr-server icon-purple"></i>
+          </div>
+          <div class="metric-value"><span id="val-active-pods">0</span> / <span id="val-total-pods">0</span></div>
+          <div class="metric-subtext">Healthy microservices</div>
+        </div>
+      </section>
+
+      <!-- 2. System Architecture & Load Balancer Topology -->
+      <section class="topology-section">
+        <div class="card card-glass">
+          <div class="card-header">
+            <div class="card-title">
+              <i class="fi fi-rr-diagram-project"></i>
+              <span>Live Architecture Topology & Upstream Load Balancing</span>
+            </div>
+            <button class="btn btn-sm btn-outline" id="btn-refresh-topology">
+              <i class="fi fi-rr-refresh"></i>
+              <span>Refresh Status</span>
+            </button>
+          </div>
+          <div class="topology-container">
+            <div class="topology-node client-node">
+              <i class="fi fi-rr-user"></i>
+              <span>Client / Web / Mobile</span>
+            </div>
+            <div class="topology-arrow">
+              <i class="fi fi-rr-angle-right"></i>
+            </div>
+            <div class="topology-node ingress-node">
+              <i class="fi fi-rr-shield-check"></i>
+              <span>Nginx Ingress / Edge</span>
+            </div>
+            <div class="topology-arrow">
+              <i class="fi fi-rr-angle-right"></i>
+            </div>
+            <div class="topology-node gateway-node">
+              <i class="fi fi-rr-cpu"></i>
+              <span>Go Core Gateway</span>
+              <small>Auth • Rate Limit • Cache</small>
+            </div>
+            <div class="topology-arrow">
+              <i class="fi fi-rr-angle-right"></i>
+            </div>
+            <div class="topology-services" id="services-topology-grid">
+              <!-- Dynamically populated microservice cards -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Interactive API Playground & Test Console -->
+      <section class="playground-section">
+        <div class="card card-glass">
+          <div class="card-header">
+            <div class="card-title">
+              <i class="fi fi-rr-play-alt"></i>
+              <span>Interactive API Playground</span>
+            </div>
+            <span class="badge badge-info">Live Execution Sandbox</span>
+          </div>
+
+          <div class="playground-layout">
+            <!-- Left Controls -->
+            <div class="pg-controls">
+              <div class="preset-buttons">
+                <span class="label-sm">Quick Test Scenarios:</span>
+                <button class="btn btn-sm btn-preset" onclick="setPreset('auth')">
+                  <i class="fi fi-rr-key"></i>
+                  <span>1. Generate JWT Token</span>
+                </button>
+                <button class="btn btn-sm btn-preset" onclick="setPreset('user_profile')">
+                  <i class="fi fi-rr-user-gear"></i>
+                  <span>2. GET User Profile (JWT Auth)</span>
+                </button>
+                <button class="btn btn-sm btn-preset" onclick="setPreset('orders_history')">
+                  <i class="fi fi-rr-shopping-bag"></i>
+                  <span>3. GET Orders (API Key)</span>
+                </button>
+                <button class="btn btn-sm btn-preset" onclick="setPreset('analytics_public')">
+                  <i class="fi fi-rr-stats"></i>
+                  <span>4. GET Analytics (Public Cached)</span>
+                </button>
+                <button class="btn btn-sm btn-preset" onclick="setPreset('create_order')">
+                  <i class="fi fi-rr-plus-circle"></i>
+                  <span>5. POST Order (No Cache)</span>
+                </button>
+                <button class="btn btn-sm btn-preset btn-preset-danger" onclick="triggerRateLimitBurst()">
+                  <i class="fi fi-rr-bolt"></i>
+                  <span>6. Trigger Rate Limit Burst (20 reqs)</span>
+                </button>
+              </div>
+
+              <form id="api-request-form" onsubmit="executeApiRequest(event)">
+                <div class="form-row">
+                  <div class="form-group col-method">
+                    <label>Method</label>
+                    <select id="req-method" class="form-select">
+                      <option value="GET">GET</option>
+                      <option value="POST">POST</option>
+                      <option value="PUT">PUT</option>
+                      <option value="DELETE">DELETE</option>
+                    </select>
+                  </div>
+                  <div class="form-group col-path">
+                    <label>Endpoint Path</label>
+                    <input type="text" id="req-url" class="form-input" value="/api/v1/users/profile" placeholder="/api/v1/...">
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label>Authentication Header</label>
+                  <input type="text" id="req-auth" class="form-input" placeholder="Bearer <token> or X-API-Key value">
+                </div>
+
+                <div class="form-group">
+                  <label>X-API-Key Header (Optional)</label>
+                  <input type="text" id="req-apikey" class="form-input" value="gateway-demo-key-123" placeholder="gateway-demo-key-123">
+                </div>
+
+                <div class="form-group">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="req-bypass-cache">
+                    <span>Bypass Cache (Send X-Bypass-Cache: true)</span>
+                  </label>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="btn-send-req">
+                  <i class="fi fi-rr-paper-plane"></i>
+                  <span>Send Request to Gateway</span>
+                </button>
+              </form>
+            </div>
+
+            <!-- Right Response View -->
+            <div class="pg-response">
+              <div class="response-header">
+                <span>Response Inspector</span>
+                <div id="resp-meta-badges">
+                  <span class="badge" id="resp-status-badge">Ready</span>
+                  <span class="badge" id="resp-latency-badge">0 ms</span>
+                  <span class="badge" id="resp-cache-badge">X-Cache: --</span>
+                </div>
+              </div>
+              <div class="response-headers-box">
+                <span class="label-xs">Response Headers:</span>
+                <pre id="resp-headers-text">// Headers will appear here...</pre>
+              </div>
+              <div class="response-body-box">
+                <span class="label-xs">JSON Body:</span>
+                <pre id="resp-body-json">// Execution response will appear here...</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Real-time Structured Log Stream -->
+      <section class="logs-section">
+        <div class="card card-glass">
+          <div class="card-header">
+            <div class="card-title">
+              <i class="fi fi-rr-list-check"></i>
+              <span>Real-Time Request Audit Logs (SSE Stream)</span>
+            </div>
+            <div class="log-controls">
+              <input type="text" id="log-search-input" class="form-input form-input-sm" placeholder="Filter by Path, IP, Status...">
+              <button class="btn btn-sm btn-outline" onclick="clearLogTable()">
+                <i class="fi fi-rr-trash"></i>
+                <span>Clear Logs</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="logs-table">
+              <thead>
+                <tr>
+                  <th>Request ID</th>
+                  <th>Timestamp</th>
+                  <th>Method</th>
+                  <th>Path</th>
+                  <th>Target Route</th>
+                  <th>Target Upstream</th>
+                  <th>Status</th>
+                  <th>Latency</th>
+                  <th>Auth User</th>
+                  <th>Flags</th>
+                </tr>
+              </thead>
+              <tbody id="logs-table-body">
+                <tr>
+                  <td colspan="10" class="text-center py-4 text-muted">
+                    <i class="fi fi-rr-spinner spinner"></i> Listening for incoming traffic...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span>OmniGateway Architecture Demo • Powered by Go + Redis + Docker + Nginx</span>
+      <span class="footer-rights">2026 Production Gateway System</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
